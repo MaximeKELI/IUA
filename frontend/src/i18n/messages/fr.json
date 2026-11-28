@@ -573,7 +573,8 @@
         "offline": "Cache mobile"
       },
       "arrival": "Checklist d'arrivée",
-      "calendar": "Calendrier unifié"
+      "calendar": "Calendrier unifié",
+      "mobility": "Mobilité / échanges"
     },
     "teacher": {
       "calendar": "Calendrier unifié",
@@ -777,6 +778,7 @@
         "examens": "Calendrier des examens",
         "calendrier": "Calendrier unifié",
         "arrivee": "Checklist d'arrivée",
+        "mobilite": "Mobilité / échanges",
         "bulletin": "Bulletin de notes — IUA",
         "cours": "Cours & matières",
         "absences": "Mes absences",

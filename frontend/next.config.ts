@@ -48,7 +48,8 @@ const nextConfig: NextConfig = {
   },
   headers: async () => {
     const isProd = process.env.NODE_ENV === "production";
-    // Next.js still needs 'unsafe-inline' for some bootstrap; drop 'unsafe-eval' in prod.
+    // Strict nonces need App Router middleware injection; until then keep 'unsafe-inline'
+    // for Next bootstrap and drop 'unsafe-eval' in production (perfectible → nonce CSP).
     const scriptSrc = isProd
       ? "script-src 'self' 'unsafe-inline'"
       : "script-src 'self' 'unsafe-inline' 'unsafe-eval'";

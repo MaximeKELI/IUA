@@ -68,6 +68,7 @@ export const studentNav: PortalGroup[] = [
       { href: "/portail/etudiant/annonces", labelKey: "portal.student.announcements", status: "active" },
       { href: "/portail/etudiant/absences", labelKey: "portal.student.attendance", status: "active" },
       { href: "/portail/etudiant/arrivee", labelKey: "portal.student.arrival", status: "active" },
+      { href: "/portail/etudiant/mobilite", labelKey: "portal.student.mobility", status: "active" },
       { href: "/portail/etudiant/clubs", labelKey: "portal.student.clubs", status: "active" },
       { href: "/portail/etudiant/bibliotheque", labelKey: "portal.student.library", status: "active" },
       { href: "/portail/etudiant/stages", labelKey: "portal.student.internships", status: "active" },

@@ -4,7 +4,9 @@ import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 import { PortalShell } from "@/components/PortalShell";
 import { Link } from "@/i18n/navigation";
+import { apiGet, apiSend } from "@/lib/api";
 import { studentNav } from "@/lib/navigation";
+import { useAuthToken } from "@/lib/useAuthToken";
 
 const STORAGE_KEY = "iua.arrival.checklist.v1";
 
@@ -21,7 +23,9 @@ const DEFAULT_ITEMS = [
 export default function ArrivalChecklistPage() {
   const tPortal = useTranslations("portal");
   const tArrival = useTranslations("arrival");
+  const { token, ready } = useAuthToken();
   const [done, setDone] = useState<Record<string, boolean>>({});
+  const [syncMsg, setSyncMsg] = useState<string | null>(null);
 
   useEffect(() => {
     try {
@@ -32,6 +36,24 @@ export default function ArrivalChecklistPage() {
     }
   }, []);
 
+  useEffect(() => {
+    if (!ready || !token) return;
+    apiGet<{ items: Record<string, boolean> }>("/student/arrival-checklist/", token)
+      .then((d) => {
+        if (d.items && Object.keys(d.items).length) {
+          setDone(d.items);
+          try {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(d.items));
+          } catch {
+            /* ignore */
+          }
+        }
+      })
+      .catch(() => {
+        /* keep local */
+      });
+  }, [ready, token]);
+
   function toggle(id: string) {
     setDone((prev) => {
       const next = { ...prev, [id]: !prev[id] };
@@ -39,6 +61,11 @@ export default function ArrivalChecklistPage() {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
       } catch {
         /* ignore */
+      }
+      if (token) {
+        apiSend("/student/arrival-checklist/", token, "PUT", { items: next })
+          .then(() => setSyncMsg("Synchronisé"))
+          .catch(() => setSyncMsg("Hors-ligne — sauvegarde locale"));
       }
       return next;
     });
@@ -52,6 +79,7 @@ export default function ArrivalChecklistPage() {
       <h1 className="font-display text-3xl text-iua-navy">{tPortal("student.arrival")}</h1>
       <p className="mt-2 text-sm text-iua-muted">
         {tArrival("lead")} Progression : {completed}/{DEFAULT_ITEMS.length}.
+        {syncMsg ? ` · ${syncMsg}` : ""}
       </p>
 
       <ul className="mt-8 space-y-3">
@@ -86,10 +114,7 @@ export default function ArrivalChecklistPage() {
         </section>
       )}
 
-      <Link
-        href="/international/arrivee"
-        className="mt-8 inline-flex text-sm font-semibold text-iua-cyan"
-      >
+      <Link href="/international/arrivee" className="mt-8 inline-flex text-sm font-semibold text-iua-cyan">
         Guide public d&apos;arrivée →
       </Link>
     </PortalShell>

@@ -1,5 +1,6 @@
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { PublicPage } from "@/components/PublicPage";
+import { EquivalenceRequestForm } from "@/components/intl/EquivalenceRequestForm";
 import { Link } from "@/i18n/navigation";
 import { buildPageMetadata } from "@/lib/intl/seo";
 import type { AppLocale } from "@/i18n/routing";
@@ -29,6 +30,7 @@ export default async function Page({ params }: { params: Promise<{ locale: strin
           </tbody>
         </table>
       </div>
+      <EquivalenceRequestForm />
       <Link href="/admissions" className="mt-8 inline-flex rounded-md bg-iua-sun px-5 py-3 text-sm font-semibold text-iua-navy">{t("cta")}</Link>
     </PublicPage>
   );

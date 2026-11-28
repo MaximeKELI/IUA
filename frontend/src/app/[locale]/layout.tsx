@@ -3,6 +3,7 @@ import { NextIntlClientProvider } from "next-intl";
 import { getMessages, getTranslations, setRequestLocale } from "next-intl/server";
 import { notFound } from "next/navigation";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
+import { PwaRegister } from "@/components/PwaRegister";
 import { WhatsAppFloat } from "@/components/intl/WhatsAppFloat";
 import { buildLocaleAlternates } from "@/lib/intl/seo";
 import { locales, rtlLocales, type AppLocale, routing } from "@/i18n/routing";
@@ -32,6 +33,12 @@ export async function generateMetadata({
     description: t("defaultDescription"),
     alternates: buildLocaleAlternates("/"),
     metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000"),
+    manifest: "/manifest.webmanifest",
+    appleWebApp: {
+      capable: true,
+      title: t("siteName"),
+      statusBarStyle: "default",
+    },
   };
 }
 
@@ -60,6 +67,7 @@ export default async function LocaleLayout({
           <ErrorBoundary>
             {children}
             <WhatsAppFloat />
+            <PwaRegister />
           </ErrorBoundary>
         </NextIntlClientProvider>
       </body>

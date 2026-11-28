@@ -195,6 +195,10 @@ CELERY_BEAT_SCHEDULE = {
         "task": "core.detect_suspicious_logins",
         "schedule": 60 * 5,
     },
+    "admission-reminders-daily": {
+        "task": "admissions.send_pending_reminders",
+        "schedule": 60 * 60 * 24,
+    },
 }
 
 FRONTEND_ORIGIN = os.getenv("FRONTEND_ORIGIN", "http://127.0.0.1:3000").rstrip("/")

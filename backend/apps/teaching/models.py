@@ -268,12 +268,17 @@ class GradeSheetSignature(UUIDModel, TimeStampedModel):
 
 # Re-export student extras so Django discovers them under app `teaching`
 from apps.teaching.student_models import (  # noqa: E402,F401
+    ArrivalChecklist,
+    CareerApplication,
     CareerOpportunity,
     Club,
     ClubMembership,
+    EquivalenceRequest,
     ExamEvent,
     Internship,
     LibraryItem,
+    LibraryLoan,
+    MobilityRequest,
     ScholarshipOffer,
     StudentPayment,
 )

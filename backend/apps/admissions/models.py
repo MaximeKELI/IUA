@@ -31,6 +31,11 @@ class AdmissionApplication(UUIDModel, TimeStampedModel):
     tracking_token = models.CharField(
         max_length=64, unique=True, db_index=True, default=_tracking_token, editable=False
     )
+    # Public-facing document checklist: [{id, label, url?, provided: bool}]
+    documents = models.JSONField(default=list, blank=True)
+    # Staff RI checklist: {visa: bool, housing: bool, insurance: bool, interview: bool, ...}
+    ri_checklist = models.JSONField(default=dict, blank=True)
+    reminder_sent_at = models.DateTimeField(null=True, blank=True)
     staff_note = models.TextField(blank=True)
     reviewed_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,

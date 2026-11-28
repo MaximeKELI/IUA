@@ -1,7 +1,6 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-
 import { useCallback, useEffect, useState } from "react";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { PortalShell } from "@/components/PortalShell";
@@ -19,13 +18,22 @@ type App = {
   status: string;
   passport: string;
   phone: string;
+  documents?: { id: string; label: string; provided?: boolean }[];
+  ri_checklist?: Record<string, boolean>;
 };
 
 type Pending = { id: string; status: "accepted" | "rejected" | "under_review" } | null;
 
+const RI_KEYS = [
+  { id: "visa", label: "Visa" },
+  { id: "housing", label: "Logement" },
+  { id: "insurance", label: "Assurance" },
+  { id: "interview", label: "Entretien RI" },
+  { id: "fees", label: "Frais" },
+];
+
 export default function AdminAdmissionsPage() {
   const tPortal = useTranslations("portal");
-
   const { token, ready } = useAuthToken();
   const roles = getStoredUser()?.roles || [];
   const canAct = canManageAdminRequests(roles, getStoredUser()?.permissions);
@@ -69,12 +77,21 @@ export default function AdminAdmissionsPage() {
     }
   }
 
+  async function toggleRi(app: App, key: string) {
+    if (!token || !canAct) return;
+    const next = { ...(app.ri_checklist || {}), [key]: !app.ri_checklist?.[key] };
+    await apiSend(`/admissions/applications/${app.id}/ri-checklist/`, token, "POST", {
+      ri_checklist: next,
+    });
+    await load();
+  }
+
   return (
     <PortalShell title={resolveOpsTitle(roles)} nav={resolveOpsNav(roles)}>
       <p className="text-xs uppercase tracking-[0.18em] text-iua-cyan">Admissions</p>
       <h1 className="mt-2 font-display text-3xl text-iua-navy">{tPortal("pages.admin.admissions")}</h1>
       <p className="mt-2 text-sm text-iua-muted">
-        Dossiers soumis via le formulaire public. Validez selon votre grade.
+        Dossiers internationaux — pièces, checklist RI et décision.
       </p>
       {error && <p className="mt-4 text-sm text-red-700">{error}</p>}
       {ok && <p className="mt-4 text-sm text-emerald-700">{ok}</p>}
@@ -82,7 +99,7 @@ export default function AdminAdmissionsPage() {
         {rows.length === 0 && <li className="px-5 py-4 text-sm text-iua-muted">Aucune candidature.</li>}
         {rows.map((r) => (
           <li key={r.id} className="flex flex-wrap items-start justify-between gap-3 px-5 py-4 text-sm">
-            <div>
+            <div className="min-w-0 flex-1">
               <p className="font-medium text-iua-navy">{r.email}</p>
               <p className="text-xs text-iua-muted">
                 {r.country} · {r.nationality} · {r.program || "—"} · {r.status}
@@ -90,6 +107,32 @@ export default function AdminAdmissionsPage() {
               <p className="mt-1 text-xs text-iua-muted">
                 Passeport {r.passport} · {r.phone}
               </p>
+              {!!r.documents?.length && (
+                <p className="mt-2 text-[11px] text-iua-muted">
+                  Pièces :{" "}
+                  {r.documents
+                    .map((d) => `${d.label}${d.provided ? " ✓" : ""}`)
+                    .join(" · ")}
+                </p>
+              )}
+              {canAct && (
+                <div className="mt-2 flex flex-wrap gap-2">
+                  {RI_KEYS.map((k) => (
+                    <button
+                      key={k.id}
+                      type="button"
+                      onClick={() => void toggleRi(r, k.id)}
+                      className={`rounded-md px-2 py-1 text-[11px] font-semibold ${
+                        r.ri_checklist?.[k.id]
+                          ? "bg-emerald-100 text-emerald-900"
+                          : "bg-iua-mist text-iua-muted"
+                      }`}
+                    >
+                      {k.label}
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
             {canAct && r.status !== "accepted" && r.status !== "rejected" && (
               <div className="flex flex-wrap gap-2">
@@ -131,7 +174,7 @@ export default function AdminAdmissionsPage() {
               ? "Refuser cette candidature ?"
               : "Passer en examen ?"
         }
-        description="La décision est journalisée et visible pour le secrétariat."
+        description="La décision est journalisée ; l'e-mail part via l'outbox."
         confirmLabel="Confirmer"
         cancelLabel="Annuler"
         tone={pending?.status === "rejected" ? "danger" : "default"}

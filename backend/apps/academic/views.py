@@ -318,19 +318,24 @@ class GradeViewSet(viewsets.ModelViewSet):
         self._assert_teacher_can_grade(user, subject, student)
         grade = serializer.save(recorded_by=user)
         if grade.is_published:
-            from apps.notifications.services import notify_user
+            from apps.events.services import emit_event
 
             body = (
                 f"Note publiée : {grade.score}/{grade.max_score}"
                 if grade.score is not None
                 else f"Statut : {grade.get_entry_status_display()}"
             )
-            notify_user(
-                user=grade.student.user,
-                title=f"Nouvelle note — {grade.subject.name}",
-                body=body,
-                category="grades",
-                data={"grade_id": str(grade.id)},
+            emit_event(
+                event_type="GRADE_PUBLISHED",
+                aggregate_type="Grade",
+                aggregate_id=str(grade.id),
+                payload={
+                    "user_id": str(grade.student.user_id),
+                    "grade_id": str(grade.id),
+                    "title": f"Nouvelle note — {grade.subject.name}",
+                    "body": body,
+                },
+                source="academic",
             )
 
     def perform_update(self, serializer):
@@ -342,14 +347,19 @@ class GradeViewSet(viewsets.ModelViewSet):
         self._assert_teacher_can_grade(user, subject, student)
         updated = serializer.save()
         if updated.is_published and not was_published:
-            from apps.notifications.services import notify_user
+            from apps.events.services import emit_event
 
-            notify_user(
-                user=updated.student.user,
-                title=f"Note publiée — {updated.subject.name}",
-                body=f"Note : {updated.score}/{updated.max_score}",
-                category="grades",
-                data={"grade_id": str(updated.id)},
+            emit_event(
+                event_type="GRADE_PUBLISHED",
+                aggregate_type="Grade",
+                aggregate_id=str(updated.id),
+                payload={
+                    "user_id": str(updated.student.user_id),
+                    "grade_id": str(updated.id),
+                    "title": f"Note publiée — {updated.subject.name}",
+                    "body": f"Note : {updated.score}/{updated.max_score}",
+                },
+                source="academic",
             )
 
 
@@ -446,19 +456,25 @@ class AdminRequestViewSet(viewsets.ModelViewSet):
             req.handled_at = timezone.now()
         req.save()
         if new_status != prev:
-            from apps.notifications.services import notify_user
+            from apps.events.services import emit_event
 
             self._safe_audit(
                 f"admin_request.{new_status}",
                 "AdminRequest",
                 f"{req.subject} ({req.id})",
             )
-            notify_user(
-                user=req.requester,
-                title=f"Demande {req.get_status_display().lower()}",
-                body=req.admin_note or req.subject,
-                category="admin_requests",
-                data={"request_id": str(req.id), "status": req.status},
+            emit_event(
+                event_type="ADMIN_REQUEST_UPDATED",
+                aggregate_type="AdminRequest",
+                aggregate_id=str(req.id),
+                payload={
+                    "user_id": str(req.requester_id),
+                    "request_id": str(req.id),
+                    "status": req.status,
+                    "title": f"Demande {req.get_status_display().lower()}",
+                    "body": req.admin_note or req.subject,
+                },
+                source="academic",
             )
         return req
 
@@ -497,19 +513,25 @@ class AdminRequestViewSet(viewsets.ModelViewSet):
             req.handled_by = self.request.user
             req.handled_at = timezone.now()
             req.save(update_fields=["handled_by", "handled_at", "updated_at"])
-            from apps.notifications.services import notify_user
+            from apps.events.services import emit_event
 
             self._safe_audit(
                 f"admin_request.{req.status}",
                 "AdminRequest",
                 f"{req.subject} ({req.id})",
             )
-            notify_user(
-                user=req.requester,
-                title=f"Demande {req.get_status_display().lower()}",
-                body=req.admin_note or req.subject,
-                category="admin_requests",
-                data={"request_id": str(req.id), "status": req.status},
+            emit_event(
+                event_type="ADMIN_REQUEST_UPDATED",
+                aggregate_type="AdminRequest",
+                aggregate_id=str(req.id),
+                payload={
+                    "user_id": str(req.requester_id),
+                    "request_id": str(req.id),
+                    "status": req.status,
+                    "title": f"Demande {req.get_status_display().lower()}",
+                    "body": req.admin_note or req.subject,
+                },
+                source="academic",
             )
 
     @action(detail=True, methods=["post"])

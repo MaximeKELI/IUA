@@ -573,7 +573,8 @@
         "offline": "Mobile cache"
       },
       "arrival": "Arrival checklist",
-      "calendar": "Unified calendar"
+      "calendar": "Unified calendar",
+      "mobility": "Mobility / exchange"
     },
     "teacher": {
       "calendar": "Unified calendar",

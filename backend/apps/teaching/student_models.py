@@ -1,5 +1,6 @@
 """Student-facing extras — finance, stages, clubs, library, career."""
 
+from django.conf import settings
 from django.db import models
 
 from apps.academic.models import StudentProfile
@@ -101,3 +102,86 @@ class ExamEvent(UUIDModel, TimeStampedModel):
     starts_at = models.DateTimeField()
     room = models.CharField(max_length=64, blank=True)
     notes = models.CharField(max_length=255, blank=True)
+
+
+class LibraryLoan(UUIDModel, TimeStampedModel):
+    class Status(models.TextChoices):
+        ACTIVE = "active", "En cours"
+        RETURNED = "returned", "Rendu"
+        OVERDUE = "overdue", "En retard"
+
+    item = models.ForeignKey(LibraryItem, on_delete=models.CASCADE, related_name="loans")
+    student = models.ForeignKey(StudentProfile, on_delete=models.CASCADE, related_name="library_loans")
+    borrowed_at = models.DateTimeField(auto_now_add=True)
+    due_at = models.DateTimeField()
+    returned_at = models.DateTimeField(null=True, blank=True)
+    status = models.CharField(max_length=16, choices=Status.choices, default=Status.ACTIVE, db_index=True)
+
+
+class CareerApplication(UUIDModel, TimeStampedModel):
+    class Status(models.TextChoices):
+        SUBMITTED = "submitted", "Soumise"
+        REVIEWING = "reviewing", "En examen"
+        SHORTLISTED = "shortlisted", "Présélection"
+        REJECTED = "rejected", "Refusée"
+        HIRED = "hired", "Retenue"
+
+    opportunity = models.ForeignKey(
+        CareerOpportunity, on_delete=models.CASCADE, related_name="applications"
+    )
+    student = models.ForeignKey(
+        StudentProfile, on_delete=models.CASCADE, related_name="career_applications"
+    )
+    cover_note = models.TextField(blank=True)
+    status = models.CharField(max_length=16, choices=Status.choices, default=Status.SUBMITTED)
+
+    class Meta:
+        unique_together = ("opportunity", "student")
+
+
+class MobilityRequest(UUIDModel, TimeStampedModel):
+    class Status(models.TextChoices):
+        DRAFT = "draft", "Brouillon"
+        SUBMITTED = "submitted", "Soumise"
+        APPROVED = "approved", "Approuvée"
+        REJECTED = "rejected", "Refusée"
+        DONE = "done", "Terminée"
+
+    student = models.ForeignKey(
+        StudentProfile, on_delete=models.CASCADE, related_name="mobility_requests"
+    )
+    partner_name = models.CharField(max_length=255, blank=True)
+    destination_country = models.CharField(max_length=128)
+    program_interest = models.CharField(max_length=255, blank=True)
+    motivation = models.TextField(blank=True)
+    semester = models.CharField(max_length=64, blank=True)
+    status = models.CharField(max_length=16, choices=Status.choices, default=Status.SUBMITTED)
+    staff_note = models.TextField(blank=True)
+
+
+class EquivalenceRequest(UUIDModel, TimeStampedModel):
+    class Status(models.TextChoices):
+        SUBMITTED = "submitted", "Soumise"
+        UNDER_REVIEW = "under_review", "En examen"
+        ACCEPTED = "accepted", "Acceptée"
+        REJECTED = "rejected", "Refusée"
+
+    tracking_token = models.CharField(max_length=64, unique=True, db_index=True)
+    full_name = models.CharField(max_length=255)
+    email = models.EmailField(db_index=True)
+    country = models.CharField(max_length=128, blank=True)
+    source_diploma = models.CharField(max_length=255)
+    target_program = models.CharField(max_length=255, blank=True)
+    notes = models.TextField(blank=True)
+    documents = models.JSONField(default=list, blank=True)
+    status = models.CharField(max_length=16, choices=Status.choices, default=Status.SUBMITTED)
+    staff_note = models.TextField(blank=True)
+
+
+class ArrivalChecklist(UUIDModel, TimeStampedModel):
+    user = models.OneToOneField(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="arrival_checklist",
+    )
+    items = models.JSONField(default=dict, blank=True)

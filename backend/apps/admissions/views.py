@@ -6,8 +6,14 @@ from rest_framework.response import Response
 from rest_framework.throttling import AnonRateThrottle
 
 from apps.admissions.models import AdmissionApplication
-from apps.admissions.serializers import AdmissionApplicationSerializer, AdmissionReviewSerializer
+from apps.admissions.serializers import (
+    AdmissionApplicationSerializer,
+    AdmissionDocumentsSerializer,
+    AdmissionReviewSerializer,
+    AdmissionRiChecklistSerializer,
+)
 from apps.core.permissions import require_permission
+from apps.events.services import emit_event
 
 
 class AdmissionCreateThrottle(AnonRateThrottle):
@@ -15,10 +21,27 @@ class AdmissionCreateThrottle(AnonRateThrottle):
     rate = "10/hour"
 
 
+DEFAULT_DOCUMENTS = [
+    {"id": "passport", "label": "Passeport (scan)", "provided": False, "url": ""},
+    {"id": "diploma", "label": "Diplôme / relevés", "provided": False, "url": ""},
+    {"id": "photo", "label": "Photo d'identité", "provided": False, "url": ""},
+    {"id": "funding", "label": "Preuve de financement", "provided": False, "url": ""},
+    {"id": "visa", "label": "Visa / intention visa", "provided": False, "url": ""},
+]
+
+DEFAULT_RI = {
+    "visa": False,
+    "housing": False,
+    "insurance": False,
+    "interview": False,
+    "fees": False,
+}
+
+
 class AdmissionApplicationViewSet(viewsets.ModelViewSet):
     serializer_class = AdmissionApplicationSerializer
     queryset = AdmissionApplication.objects.all()
-    http_method_names = ["get", "post", "head", "options"]
+    http_method_names = ["get", "post", "patch", "head", "options"]
     filterset_fields = ("status", "country")
     search_fields = ("email", "passport", "program", "nationality")
     ordering_fields = ("created_at", "status")
@@ -26,19 +49,36 @@ class AdmissionApplicationViewSet(viewsets.ModelViewSet):
     def get_permissions(self):
         if self.action in ("create", "track"):
             return [AllowAny()]
-        if self.action in ("list", "retrieve", "review"):
+        if self.action in ("list", "retrieve", "review", "set_ri_checklist", "partial_update"):
             return [require_permission("services.request.manage")()]
+        if self.action == "set_documents":
+            return [AllowAny()]  # token-gated in action
         return [IsAuthenticated()]
 
     def get_throttles(self):
-        if self.action == "create":
+        if self.action in ("create", "set_documents"):
             return [AdmissionCreateThrottle()]
         return super().get_throttles()
 
     def create(self, request, *args, **kwargs):
         serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        app = serializer.save(status=AdmissionApplication.Status.SUBMITTED)
+        app = serializer.save(
+            status=AdmissionApplication.Status.SUBMITTED,
+            documents=list(DEFAULT_DOCUMENTS),
+            ri_checklist=dict(DEFAULT_RI),
+        )
+        emit_event(
+            event_type="APPLICATION_SUBMITTED",
+            aggregate_type="AdmissionApplication",
+            aggregate_id=str(app.id),
+            payload={
+                "email": app.email,
+                "program": app.program,
+                "tracking_token": app.tracking_token,
+            },
+            source="admissions",
+        )
         try:
             from apps.teaching.ops_views import log_audit
 
@@ -64,8 +104,35 @@ class AdmissionApplicationViewSet(viewsets.ModelViewSet):
                 "email": app.email,
                 "created_at": app.created_at,
                 "reviewed_at": app.reviewed_at,
+                "documents": app.documents or [],
+                "ri_checklist": app.ri_checklist or {},
             }
         )
+
+    @action(detail=False, methods=["post"], url_path="documents")
+    def set_documents(self, request):
+        """Public update of document checklist via tracking token."""
+        ser = AdmissionDocumentsSerializer(data=request.data)
+        ser.is_valid(raise_exception=True)
+        app = AdmissionApplication.objects.filter(
+            tracking_token=ser.validated_data["tracking_token"]
+        ).first()
+        if not app:
+            return Response({"detail": "Dossier introuvable."}, status=status.HTTP_404_NOT_FOUND)
+        if app.status in (AdmissionApplication.Status.ACCEPTED, AdmissionApplication.Status.REJECTED):
+            return Response({"detail": "Dossier déjà tranché."}, status=status.HTTP_400_BAD_REQUEST)
+        app.documents = ser.validated_data["documents"]
+        app.save(update_fields=["documents", "updated_at"])
+        return Response(AdmissionApplicationSerializer(app).data)
+
+    @action(detail=True, methods=["post"], url_path="ri-checklist")
+    def set_ri_checklist(self, request, pk=None):
+        app = self.get_object()
+        ser = AdmissionRiChecklistSerializer(data=request.data)
+        ser.is_valid(raise_exception=True)
+        app.ri_checklist = {**(app.ri_checklist or {}), **ser.validated_data["ri_checklist"]}
+        app.save(update_fields=["ri_checklist", "updated_at"])
+        return Response(AdmissionApplicationSerializer(app).data)
 
     @action(detail=True, methods=["post"])
     def review(self, request, pk=None):
@@ -85,7 +152,25 @@ class AdmissionApplicationViewSet(viewsets.ModelViewSet):
                 import logging
 
                 logging.getLogger("iua.admissions").exception("provision on accept failed")
-        _email_admission_decision(app)
+            emit_event(
+                event_type="APPLICATION_APPROVED",
+                aggregate_type="AdmissionApplication",
+                aggregate_id=str(app.id),
+                payload={
+                    "email": app.email,
+                    "program": app.program,
+                    "tracking_token": app.tracking_token,
+                },
+                source="admissions",
+            )
+        elif app.status == AdmissionApplication.Status.REJECTED:
+            emit_event(
+                event_type="APPLICATION_REJECTED",
+                aggregate_type="AdmissionApplication",
+                aggregate_id=str(app.id),
+                payload={"email": app.email, "staff_note": app.staff_note},
+                source="admissions",
+            )
         try:
             from apps.teaching.ops_views import log_audit
 
@@ -100,38 +185,6 @@ class AdmissionApplicationViewSet(viewsets.ModelViewSet):
 
             logging.getLogger("iua.audit").exception("admission review audit failed")
         return Response(AdmissionApplicationSerializer(app).data)
-
-
-def _email_admission_decision(app: AdmissionApplication) -> None:
-    from apps.notifications.services import send_transactional_mail
-
-    if app.status == AdmissionApplication.Status.ACCEPTED:
-        send_transactional_mail(
-            to=app.email,
-            subject="IUA — Admission acceptée",
-            body=(
-                f"Bonjour,\n\n"
-                f"Votre candidature à l'Institut Universitaire d'Abidjan a été acceptée.\n"
-                f"Programme : {app.program or '—'}\n"
-                f"Token de suivi : {getattr(app, 'tracking_token', '') or app.id}\n\n"
-                f"Définissez votre mot de passe via « Mot de passe oublié » sur le portail "
-                f"avec l'adresse {app.email}.\n\n"
-                f"— IUA Digital Campus / Relations internationales"
-            ),
-        )
-    elif app.status == AdmissionApplication.Status.REJECTED:
-        note = (app.staff_note or "").strip()
-        send_transactional_mail(
-            to=app.email,
-            subject="IUA — Décision sur votre candidature",
-            body=(
-                f"Bonjour,\n\n"
-                f"Après examen, nous ne pouvons pas donner une suite favorable "
-                f"à votre candidature pour le moment.\n"
-                f"{('Motif : ' + note) if note else ''}\n\n"
-                f"— IUA Digital Campus / Relations internationales"
-            ),
-        )
 
 
 def _provision_accepted_applicant(app: AdmissionApplication) -> None:
@@ -171,8 +224,7 @@ def _provision_accepted_applicant(app: AdmissionApplication) -> None:
                 title="Admission acceptée",
                 body="Votre candidature IUA a été acceptée. Définissez votre mot de passe via « Mot de passe oublié ».",
                 category="admissions",
-                email=False,  # dedicated decision mail already sent
+                email=False,
             )
         except Exception:
             pass
-

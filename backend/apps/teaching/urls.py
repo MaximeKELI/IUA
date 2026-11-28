@@ -36,6 +36,13 @@ from apps.teaching.student_views import (
     student_hub,
 )
 from apps.teaching.calendar_views import unified_calendar, unified_calendar_ics
+from apps.teaching.campus_views import (
+    CareerApplicationViewSet,
+    EquivalenceRequestViewSet,
+    LibraryLoanViewSet,
+    MobilityRequestViewSet,
+    arrival_checklist,
+)
 from apps.teaching.payment_views import payment_confirm, payment_webhook
 from apps.teaching.ops_views import (
     AuditEventViewSet,
@@ -78,7 +85,11 @@ router.register(r"student/payments", StudentPaymentViewSet, basename="student-pa
 router.register(r"student/internships", InternshipViewSet, basename="student-internships")
 router.register(r"student/clubs", ClubViewSet, basename="student-clubs")
 router.register(r"student/library", LibraryItemViewSet, basename="student-library")
+router.register(r"student/library-loans", LibraryLoanViewSet, basename="student-library-loans")
 router.register(r"student/careers", CareerOpportunityViewSet, basename="student-careers")
+router.register(r"student/career-applications", CareerApplicationViewSet, basename="student-career-apps")
+router.register(r"student/mobility", MobilityRequestViewSet, basename="student-mobility")
+router.register(r"equivalences", EquivalenceRequestViewSet, basename="equivalences")
 router.register(r"student/scholarships", ScholarshipOfferViewSet, basename="student-scholarships")
 router.register(r"student/exams", ExamEventViewSet, basename="student-exams")
 router.register(r"student/materials", StudentMaterialViewSet, basename="student-materials")
@@ -105,6 +116,7 @@ router.register(r"ops/cards", OpsStudentCardsViewSet, basename="ops-cards")
 urlpatterns = [
     path("calendar/", unified_calendar, name="unified-calendar"),
     path("calendar.ics", unified_calendar_ics, name="unified-calendar-ics"),
+    path("student/arrival-checklist/", arrival_checklist, name="arrival-checklist"),
     path("teacher/insights/", teacher_insights, name="teacher-insights"),
     path("teacher/students/<uuid:student_id>/file/", student_pedagogical_file, name="student-ped-file"),
     path("student/hub/", student_hub, name="student-hub"),

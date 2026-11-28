@@ -18,6 +18,9 @@ class AdmissionApplicationSerializer(serializers.ModelSerializer):
             "payment_preference",
             "status",
             "tracking_token",
+            "documents",
+            "ri_checklist",
+            "reminder_sent_at",
             "staff_note",
             "reviewed_by",
             "reviewed_at",
@@ -27,6 +30,7 @@ class AdmissionApplicationSerializer(serializers.ModelSerializer):
         read_only_fields = (
             "status",
             "tracking_token",
+            "reminder_sent_at",
             "staff_note",
             "reviewed_by",
             "reviewed_at",
@@ -44,3 +48,12 @@ class AdmissionReviewSerializer(serializers.Serializer):
         ]
     )
     staff_note = serializers.CharField(required=False, allow_blank=True)
+
+
+class AdmissionDocumentsSerializer(serializers.Serializer):
+    tracking_token = serializers.CharField()
+    documents = serializers.ListField(child=serializers.DictField(), allow_empty=True)
+
+
+class AdmissionRiChecklistSerializer(serializers.Serializer):
+    ri_checklist = serializers.DictField()
