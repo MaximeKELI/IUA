@@ -8,6 +8,11 @@ from apps.academic.document_views import (
     student_equivalence_pdf,
     student_transcript_pdf,
 )
+from apps.academic.program_catalog import (
+    catalog_program_brochure_pdf,
+    catalog_program_detail,
+    catalog_programs_list,
+)
 from apps.academic.views import (
     AcademicYearViewSet,
     AdminRequestViewSet,
@@ -47,5 +52,12 @@ urlpatterns = [
     path("documents/admission-letter/", student_admission_letter_pdf, name="documents-admission"),
     path("documents/equivalence/", student_equivalence_pdf, name="documents-equivalence"),
     path("documents/verify/<path:token>/", document_verify, name="documents-verify"),
+    path("catalog/programs/", catalog_programs_list, name="catalog-programs"),
+    path("catalog/programs/<slug:slug>/", catalog_program_detail, name="catalog-program-detail"),
+    path(
+        "catalog/programs/<slug:slug>/brochure.pdf",
+        catalog_program_brochure_pdf,
+        name="catalog-program-brochure",
+    ),
     *router.urls,
 ]

@@ -100,8 +100,23 @@ class ProgramViewSet(AcademicReadWriteMixin, viewsets.ModelViewSet):
     queryset = Program.objects.select_related("faculty", "department").all()
     serializer_class = ProgramSerializer
     required_permission = "academic.program.manage"
-    filterset_fields = ("faculty", "degree_level", "is_active")
-    search_fields = ("name", "code")
+    filterset_fields = ("faculty", "degree_level", "is_active", "is_public")
+    search_fields = ("name", "code", "slug", "keywords")
+
+    @action(detail=True, methods=["get"], url_path="brochure")
+    def brochure(self, request, pk=None):
+        """Staff download of plaquette PDF even if not public yet."""
+        from apps.academic.program_catalog import _build_brochure_pdf
+
+        program = self.get_object()
+        pdf = _build_brochure_pdf(program)
+        from django.http import HttpResponse
+        from django.utils.text import slugify
+
+        filename = f"plaquette-{slugify(program.slug or program.code)}.pdf"
+        response = HttpResponse(pdf, content_type="application/pdf")
+        response["Content-Disposition"] = f'attachment; filename="{filename}"'
+        return response
 
 
 class AcademicYearViewSet(AcademicReadWriteMixin, viewsets.ModelViewSet):

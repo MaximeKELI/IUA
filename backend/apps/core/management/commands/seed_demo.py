@@ -73,8 +73,29 @@ class Command(BaseCommand):
                 "department": dept,
                 "degree_level": Program.DegreeLevel.LICENSE,
                 "description": "Formation initiale en gestion — données de démonstration.",
+                "is_public": True,
+                "entry_level": "BAC",
+                "study_modes": "Initial, Continu",
+                "internship_required": True,
+                "campus_location": "Abidjan · II Plateaux",
+                "sector": "Management · Finance",
+                "presentation": (
+                    "La Licence en Gestion forme des cadres polyvalents capables d'analyser "
+                    "les organisations, de piloter des projets et d'accompagner la performance."
+                ),
+                "admission_conditions": "Baccalauréat ou équivalent. Dossier + entretien éventuel.",
+                "careers": "Assistant de gestion, chargé d'affaires junior, contrôle de gestion, entrepreneuriat.",
+                "contact_info": "Secrétariat FSEG · admissions@iua.local",
+                "keywords": "Business · Finance · Management",
+                "director_name": "Direction FSEG",
             },
         )
+        if not program.is_public:
+            program.is_public = True
+            program.entry_level = program.entry_level or "BAC"
+            program.study_modes = program.study_modes or "Initial, Continu"
+            program.presentation = program.presentation or program.description
+            program.save()
 
         year, _ = AcademicYear.objects.get_or_create(
             institution=institution,

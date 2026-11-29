@@ -62,16 +62,44 @@ class Program(UUIDModel, TimeStampedModel):
     )
     code = models.CharField(max_length=32)
     name = models.CharField(max_length=255)
+    slug = models.SlugField(max_length=280, unique=True, blank=True)
     degree_level = models.CharField(max_length=32, choices=DegreeLevel.choices, default=DegreeLevel.LICENSE)
     duration_years = models.PositiveSmallIntegerField(default=3)
     description = models.TextField(blank=True)
+    # Public catalog (Avignon-style fiche formation)
+    is_public = models.BooleanField(default=False, db_index=True)
+    entry_level = models.CharField(max_length=64, blank=True, help_text="Ex. BAC+3")
+    study_modes = models.CharField(max_length=128, blank=True, help_text="Ex. Initial, Continu")
+    internship_required = models.BooleanField(default=False)
+    campus_location = models.CharField(max_length=255, blank=True)
+    sector = models.CharField(max_length=128, blank=True)
+    presentation = models.TextField(blank=True)
+    admission_conditions = models.TextField(blank=True)
+    careers = models.TextField(blank=True)
+    contact_info = models.TextField(blank=True)
+    keywords = models.CharField(max_length=255, blank=True)
+    director_name = models.CharField(max_length=255, blank=True)
     is_active = models.BooleanField(default=True)
 
     class Meta:
         unique_together = ("faculty", "code")
+        ordering = ["degree_level", "name"]
 
     def __str__(self) -> str:
         return f"{self.code} — {self.name}"
+
+    def save(self, *args, **kwargs):
+        if not self.slug:
+            from django.utils.text import slugify
+
+            base = slugify(f"{self.degree_level}-{self.code}-{self.name}")[:260] or slugify(self.code)
+            slug = base
+            n = 2
+            while Program.objects.filter(slug=slug).exclude(pk=self.pk).exists():
+                slug = f"{base}-{n}"
+                n += 1
+            self.slug = slug
+        super().save(*args, **kwargs)
 
 
 class AcademicYear(UUIDModel, TimeStampedModel):
